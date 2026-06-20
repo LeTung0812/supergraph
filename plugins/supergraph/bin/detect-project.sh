@@ -65,12 +65,26 @@ elif [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
     [ -f "gradlew" ] || GRADLE="gradle"
     TEST_CMD="$GRADLE test"
     BUILD_CMD="$GRADLE build"
+    # Lint/format: prefer spotless, else checkstyle (only if configured)
+    if grep -rqi "spotless" build.gradle* 2>/dev/null; then
+        LINT_CMD="$GRADLE spotlessCheck"
+        FORMAT_CMD="$GRADLE spotlessApply"
+    elif grep -rqi "checkstyle" build.gradle* 2>/dev/null; then
+        LINT_CMD="$GRADLE checkstyleMain"
+    fi
 
 # ── Java Maven ──
 elif [ -f "pom.xml" ]; then
     PROJECT_TYPE="java-maven"
-    TEST_CMD="mvn test"
-    BUILD_CMD="mvn package"
+    TEST_CMD="mvn -B test"
+    BUILD_CMD="mvn -B -DskipTests package"
+    # Lint/format: prefer spotless, else checkstyle (only if configured)
+    if grep -qi "spotless-maven-plugin" pom.xml 2>/dev/null; then
+        LINT_CMD="mvn -B spotless:check"
+        FORMAT_CMD="mvn -B spotless:apply"
+    elif grep -qi "maven-checkstyle-plugin" pom.xml 2>/dev/null || [ -f "checkstyle.xml" ]; then
+        LINT_CMD="mvn -B checkstyle:check"
+    fi
 
 # ── Node.js ──
 elif [ -f "package.json" ]; then
